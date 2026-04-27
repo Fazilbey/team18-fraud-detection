@@ -347,10 +347,9 @@ with tab_single:
         shap_values.feature_names = preproc_feature_names
 
         # Waterfall plot
-        fig_w, ax_w = plt.subplots(figsize=(9, 6))
-        shap.plots.waterfall(shap_values[0], max_display=12, show=False)
-        st.pyplot(fig_w, clear_figure=True)
-
+        fig_w, ax_w = plt.subplots (figsize=(9, 6))
+        shap.plots.bar (shap_values[0], max_display=12, show=False)
+        st.pyplot (fig_w, clear_figure=True)
         # Force plot (matplotlib version)
 
 
@@ -448,19 +447,48 @@ with tab_batch:
         )
 
         # SHAP for top-flagged row
+        # SHAP — global view (beeswarm) for the whole batch
+        st.markdown ("---")
+        st.subheader ("🧠 Global SHAP view — feature impact across all uploaded transactions")
+        st.caption (
+            "Each dot is one transaction. Position = how much the feature pushed "
+            "the prediction toward fraud (right) or away (left). Color = the "
+            "feature's value (red = high, blue = low)."
+        )
+
+        # Sample to keep beeswarm fast and readable (max 500 rows)
+        BEESWARM_SAMPLE = min (500, len (X_batch))
+        if len (X_batch) > BEESWARM_SAMPLE:
+            sample_idx = np.random.RandomState (42).choice (
+                len (X_batch), BEESWARM_SAMPLE, replace=False
+            )
+            X_sample = X_batch.iloc[sample_idx]
+        else:
+            X_sample = X_batch
+
+        with st.spinner (f"Computing SHAP for {len (X_sample)} transactions..."):
+            X_sample_pre = transform_input (pipeline, X_sample)
+            sv_global = explainer (X_sample_pre)
+            sv_global.feature_names = preproc_feature_names
+
+        fig_b, ax_b = plt.subplots (figsize=(10, 7))
+        shap.plots.beeswarm (sv_global, max_display=12, show=False)
+        st.pyplot (fig_b, clear_figure=True)
+
+        # Also show local explanation for top-flagged row
         if n_fraud > 0:
-            st.markdown("---")
-            st.subheader("🧠 SHAP for the top-flagged transaction")
-            top_idx = int(np.argmax(probas))
+            st.markdown ("---")
+            st.subheader ("🔍 Local SHAP — top-flagged transaction")
+            top_idx = int (np.argmax (probas))
             X_top = X_batch.iloc[[top_idx]]
-            X_top_pre = transform_input(pipeline, X_top)
-            sv = explainer(X_top_pre)
+            X_top_pre = transform_input (pipeline, X_top)
+            sv = explainer (X_top_pre)
             sv.feature_names = preproc_feature_names
 
-            st.caption(f"Row index: {top_idx} — fraud probability {probas[top_idx]:.4f}")
-            fig, ax = plt.subplots(figsize=(9, 6))
-            shap.plots.waterfall(sv[0], max_display=12, show=False)
-            st.pyplot(fig, clear_figure=True)
+            st.caption (f"Row index: {top_idx} — fraud probability {probas[top_idx]:.4f}")
+            fig, ax = plt.subplots (figsize=(9, 6))
+            shap.plots.bar (sv[0], max_display=12, show=False)
+            st.pyplot (fig, clear_figure=True)
 
 
 # =========================================================================
