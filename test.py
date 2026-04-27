@@ -1,40 +1,41 @@
-import joblib, pandas as pd, numpy as np
+import joblib
+import numpy as np
+import pandas as pd
 
 pipe = joblib.load('fraud_pipeline.pkl')
 df = pd.read_csv('creditcard.csv')
 
 V_KEPT = [f'V{i}' for i in range(1, 29) if i not in (13, 15, 22, 24, 25, 26)]
+FINAL_FEATURES = V_KEPT + ['amount_log1p', 'hour_sin', 'hour_cos']
 
-# Лучший fraud
-fraud_df = df[df['Class'] == 1].copy()
-fraud_df['amount_log1p'] = np.log1p(fraud_df['Amount'])
-hour = ((fraud_df['Time'] % 86400) / 3600).astype(int)
-fraud_df['hour_sin'] = np.sin(2*np.pi*hour/24)
-fraud_df['hour_cos'] = np.cos(2*np.pi*hour/24)
-X_fraud = fraud_df[V_KEPT + ['amount_log1p', 'hour_sin', 'hour_cos']]
-fraud_probs = pipe.predict_proba(X_fraud)[:, 1]
-best_idx = fraud_probs.argmax()
-print(f"=== FRAUD (prob={fraud_probs[best_idx]:.6f}) ===")
-print("FRAUD_EXAMPLE = {")
-for v in V_KEPT:
-    print(f'    "{v}": {fraud_df.iloc[best_idx][v]:.4f},')
-print(f'    "Amount": {fraud_df.iloc[best_idx]["Amount"]:.2f},')
-print(f'    "Time": {fraud_df.iloc[best_idx]["Time"]:.1f},')
-print("}")
+# Подготовка
+X = df.copy()
+X['amount_log1p'] = np.log1p(X['Amount'])
+hour = ((X['Time'] % 86400) / 3600).astype(int)
+X['hour_sin'] = np.sin(2*np.pi*hour/24)
+X['hour_cos'] = np.cos(2*np.pi*hour/24)
+X_features = X[FINAL_FEATURES]
 
-# Типичный legit
-legit_df = df[df['Class'] == 0].sample(5000, random_state=42).copy()
-legit_df['amount_log1p'] = np.log1p(legit_df['Amount'])
-hour = ((legit_df['Time'] % 86400) / 3600).astype(int)
-legit_df['hour_sin'] = np.sin(2*np.pi*hour/24)
-legit_df['hour_cos'] = np.cos(2*np.pi*hour/24)
-X_legit = legit_df[V_KEPT + ['amount_log1p', 'hour_sin', 'hour_cos']]
-legit_probs = pipe.predict_proba(X_legit)[:, 1]
-median_idx = np.argsort(legit_probs)[len(legit_probs)//2]
-print(f"\n=== LEGIT (prob={legit_probs[median_idx]:.6f}) ===")
-print("LEGIT_EXAMPLE = {")
+probs = pipe.predict_proba(X_features)[:, 1]
+
+# Ищем ближайший к 0.20 (показывается LEGIT с probability ~20%)
+target_legit = 0.20
+idx_legit = np.argmin(np.abs(probs - target_legit))
+print(f"=== LEGIT-LEANING EXAMPLE: probability = {probs[idx_legit]:.4f}, true class = {int(df.iloc[idx_legit]['Class'])} ===")
+print("LEGIT_LEANING_EXAMPLE = {")
 for v in V_KEPT:
-    print(f'    "{v}": {legit_df.iloc[median_idx][v]:.4f},')
-print(f'    "Amount": {legit_df.iloc[median_idx]["Amount"]:.2f},')
-print(f'    "Time": {legit_df.iloc[median_idx]["Time"]:.1f},')
+    print(f'    "{v}": {df.iloc[idx_legit][v]:.4f},')
+print(f'    "Amount": {df.iloc[idx_legit]["Amount"]:.2f},')
+print(f'    "Time": {df.iloc[idx_legit]["Time"]:.1f},')
+print("}\n")
+
+# Ищем ближайший к 0.80 (показывается FRAUD с probability ~80%)
+target_fraud = 0.80
+idx_fraud = np.argmin(np.abs(probs - target_fraud))
+print(f"=== FRAUD-LEANING EXAMPLE: probability = {probs[idx_fraud]:.4f}, true class = {int(df.iloc[idx_fraud]['Class'])} ===")
+print("FRAUD_LEANING_EXAMPLE = {")
+for v in V_KEPT:
+    print(f'    "{v}": {df.iloc[idx_fraud][v]:.4f},')
+print(f'    "Amount": {df.iloc[idx_fraud]["Amount"]:.2f},')
+print(f'    "Time": {df.iloc[idx_fraud]["Time"]:.1f},')
 print("}")

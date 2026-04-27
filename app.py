@@ -128,57 +128,57 @@ def engineer_batch(df: pd.DataFrame) -> pd.DataFrame:
 # Numbers chosen to be in-distribution; predictions are real model output.
 # ---------------------------------------------------------------------------
 LEGIT_EXAMPLE = {
-    "V1": -6.0678,
-    "V2": 3.4310,
-    "V3": -4.5605,
-    "V4": 0.6251,
-    "V5": -2.3944,
-    "V6": -0.0812,
-    "V7": -1.0202,
-    "V8": 2.8854,
-    "V9": 0.4716,
-    "V10": 2.3610,
-    "V11": -0.0990,
-    "V12": 1.5114,
-    "V14": 1.9725,
-    "V16": 0.3542,
-    "V17": 0.5399,
-    "V18": 0.2626,
-    "V19": 0.2896,
-    "V20": 0.3677,
-    "V21": -0.0601,
-    "V23": -0.4943,
-    "V27": -0.4419,
-    "V28": -0.7396,
-    "Amount": 99.99,
-    "Time": 39714.0,
+"V1": 1.2197,
+    "V2": 1.1210,
+    "V3": -2.1573,
+    "V4": 1.5460,
+    "V5": 1.7511,
+    "V6": 0.3320,
+    "V7": 0.1826,
+    "V8": 0.2228,
+    "V9": -0.0209,
+    "V10": -1.9542,
+    "V11": 1.0604,
+    "V12": -0.3755,
+    "V14": -4.7596,
+    "V16": 1.5692,
+    "V17": 3.2060,
+    "V18": 2.2615,
+    "V19": -0.1594,
+    "V20": -0.0036,
+    "V21": -0.4401,
+    "V23": -0.3579,
+    "V27": 0.0935,
+    "V28": 0.0952,
+    "Amount": 1.00,
+    "Time": 74888.0,
 }
 
 FRAUD_EXAMPLE = {
-    "V1": -2.7405,
-    "V2": 3.6581,
-    "V3": -4.1106,
-    "V4": 5.3402,
-    "V5": -2.6668,
-    "V6": -0.0928,
-    "V7": -4.3887,
-    "V8": -0.2801,
-    "V9": -2.8219,
-    "V10": -4.4663,
-    "V11": 3.9698,
-    "V12": -7.3467,
-    "V14": -8.2256,
-    "V16": -6.7729,
-    "V17": -8.8158,
-    "V18": -4.5689,
-    "V19": 1.1266,
-    "V20": 0.1853,
-    "V21": 2.4175,
-    "V23": 0.3822,
-    "V27": 0.8301,
-    "V28": 0.2187,
-    "Amount": 112.33,
-    "Time": 40919.0,
+    "V1": 1.2616,
+    "V2": 2.7978,
+    "V3": -5.4587,
+    "V4": 3.8449,
+    "V5": 5.4351,
+    "V6": 1.8444,
+    "V7": 1.2034,
+    "V8": 0.3238,
+    "V9": -1.4161,
+    "V10": -2.3320,
+    "V11": 2.9349,
+    "V12": -4.7612,
+    "V14": -5.8220,
+    "V16": 2.9269,
+    "V17": 6.3514,
+    "V18": 3.6598,
+    "V19": -2.3676,
+    "V20": 0.1050,
+    "V21": -0.3986,
+    "V23": -0.5927,
+    "V27": -0.0256,
+    "V28": 0.1526,
+    "Amount": 1.00,
+    "Time": 11347.0,
 }
 
 
@@ -272,18 +272,20 @@ with tab_single:
     # Time + Amount inputs (raw values — engineered behind the scenes)
     with st.expander("💰 Amount & ⏰ Time", expanded=True):
         c1, c2 = st.columns(2)
+        if "in_amount" not in st.session_state:
+            st.session_state["in_amount"] = float (defaults.get ("Amount", 100.0))
         amount = c1.number_input (
             "Amount ($)",
             min_value=0.0, max_value=30000.0,
-            value=float (defaults.get ("Amount", 100.0)),
             step=10.0, format="%.2f",
             key="in_amount",
             help="Transaction amount in dollars (will be log-transformed).",
         )
+        if "in_time" not in st.session_state:
+            st.session_state["in_time"] = float (defaults.get ("Time", 0.0))
         time_sec = c2.number_input (
             "Time (seconds since first transaction)",
             min_value=0.0, max_value=200000.0,
-            value=float (defaults.get ("Time", 0.0)),
             step=3600.0, format="%.0f",
             key="in_time",
             help="Will be converted to hour-of-day and encoded as sin/cos.",
@@ -299,13 +301,15 @@ with tab_single:
             "feature selection."
         )
         v_values: dict[str, float] = {}
-        cols = st.columns(4)
-        for i, vname in enumerate(V_KEPT):
-            v_values[vname] = cols[i % 4].number_input(
+        cols = st.columns (4)
+        for i, vname in enumerate (V_KEPT):
+            wkey = f"in_{vname}"
+            if wkey not in st.session_state:
+                st.session_state[wkey] = float (defaults.get (vname, 0.0))
+            v_values[vname] = cols[i % 4].number_input (
                 vname,
-                value=float(defaults.get(vname, 0.0)),
                 step=0.1, format="%.4f",
-                key=f"in_{vname}",
+                key=wkey,
             )
 
     st.markdown("")
