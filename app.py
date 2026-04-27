@@ -249,29 +249,43 @@ with tab_single:
     st.subheader("Enter transaction details")
 
     # Quick-fill buttons
-    col_a, col_b, col_c = st.columns([1, 1, 4])
-    if col_a.button("📋 Load legit example"):
-        st.session_state["form_values"] = LEGIT_EXAMPLE.copy()
-    if col_b.button("🚨 Load fraud example"):
-        st.session_state["form_values"] = FRAUD_EXAMPLE.copy()
+    def _apply_example(example: dict):
+        """Push example values into all input widget states."""
+        st.session_state["form_values"] = example.copy ()
+        for vname, vval in example.items ():
+            if vname in V_KEPT:
+                st.session_state[f"in_{vname}"] = float (vval)
+        st.session_state["in_amount"] = float (example.get ("Amount", 100.0))
+        st.session_state["in_time"] = float (example.get ("Time", 0.0))
 
-    defaults = st.session_state.get("form_values", LEGIT_EXAMPLE)
+
+    col_a, col_b, col_c = st.columns ([1, 1, 4])
+    if col_a.button ("📋 Load legit example"):
+        _apply_example (LEGIT_EXAMPLE)
+        st.rerun ()
+    if col_b.button ("🚨 Load fraud example"):
+        _apply_example (FRAUD_EXAMPLE)
+        st.rerun ()
+
+    defaults = st.session_state.get ("form_values", LEGIT_EXAMPLE)
 
     # Time + Amount inputs (raw values — engineered behind the scenes)
     with st.expander("💰 Amount & ⏰ Time", expanded=True):
         c1, c2 = st.columns(2)
-        amount = c1.number_input(
+        amount = c1.number_input (
             "Amount ($)",
             min_value=0.0, max_value=30000.0,
-            value=float(defaults.get("Amount", 100.0)),
+            value=float (defaults.get ("Amount", 100.0)),
             step=10.0, format="%.2f",
+            key="in_amount",
             help="Transaction amount in dollars (will be log-transformed).",
         )
-        time_sec = c2.number_input(
+        time_sec = c2.number_input (
             "Time (seconds since first transaction)",
             min_value=0.0, max_value=200000.0,
-            value=float(defaults.get("Time", 0.0)),
+            value=float (defaults.get ("Time", 0.0)),
             step=3600.0, format="%.0f",
+            key="in_time",
             help="Will be converted to hour-of-day and encoded as sin/cos.",
         )
         hour = int((time_sec % 86400) / 3600)
